@@ -1,0 +1,43 @@
+# Antigravity 에이전트 무시 목록
+# 이 파일에 나열된 경로/파일은 에이전트가 탐색하거나 검색할 때 제외되어 처리 속도를 높이고 불필요한 수정을 방지합니다.
+
+# Version Control
+.git/
+
+# Dependencies
+node_modules/
+vendor/
+
+# Build & Compiled Output
+dist/
+build/
+out/
+.next/
+.nuxt/
+
+# IDE & Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment & Cache
+.env
+.env.*
+*.tsbuildinfo
+.npm/
+
+# Testing & Coverage
+coverage/
+.nyc_output/
+
+# Logs & Temporary Files
+*.log
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# OS Generated Files
+.DS_Store
+Thumbs.db

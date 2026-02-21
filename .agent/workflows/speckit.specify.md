@@ -1,212 +1,258 @@
 ---
-description: 자연어 기능 설명을 바탕으로 기능 명세서(feature specification)를 생성하거나 업데이트합니다.
+description: Create or update the feature specification from a natural language feature description.
 handoffs: 
-  - label: 기술 계획 수립 (Build Technical Plan)
+  - label: Build Technical Plan
     agent: speckit.plan
-    prompt: 명세서(spec)를 위한 계획을 수립합니다. 다음을 사용하여 구현 중입니다...
-  - label: 명세 요구사항 명확화 (Clarify Spec Requirements)
+    prompt: Create a plan for the spec. I am building with...
+  - label: Clarify Spec Requirements
     agent: speckit.clarify
-    prompt: 명세 요구사항을 명확히 합니다.
+    prompt: Clarify specification requirements
     send: true
 ---
 
-## User Input (사용자 입력)
+## User Input
 
 ```text
 $ARGUMENTS
 ```
 
-진행하기 전에 사용자 입력을 **반드시** 고려하십시오 (비어 있지 않은 경우).
+You **MUST** consider the user input before proceeding (if not empty).
 
-## Outline (개요)
+## Outline
 
-트리거 메시지에서 `/speckit.specify` 뒤에 입력된 텍스트가 **기능 설명(feature description)**입니다. `$ARGUMENTS`가 아래에 문자 그대로 나타나더라도 이 대화에서 항상 가용하다고 가정하십시오. 비어 있는 명령을 제공하지 않는 한 사용자에게 반복을 요청하지 마십시오.
+The text the user typed after `/speckit.specify` in the triggering message **is** the feature description. Assume you always have it available in this conversation even if `$ARGUMENTS` appears literally below. Do not ask the user to repeat it unless they provided an empty command.
 
-기능 설명이 주어지면 다음을 수행하십시오:
+Given that feature description, do this:
 
-1. **간결한 단축 명칭(short name) 생성** (브랜치용 2-4단어):
-   - 기능 설명을 분석하고 가장 의미 있는 핵심 키워드를 추출합니다.
-   - 기능의 본질을 담은 2-4단어의 단축 명칭을 생성합니다.
-   - 가능하면 동사-명사 형식을 사용합니다 (예: "add-user-auth", "fix-payment-bug").
-   - 기술 용어 및 약어(OAuth2, API, JWT 등)는 보존합니다.
-   - 한눈에 기능을 이해할 수 있도록 간결하면서도 설명적이어야 합니다.
-   - 예시:
-     - "사용자 인증을 추가하고 싶어" → "user-auth"
-     - "API를 위해 OAuth2 통합을 구현해" → "oauth2-api-integration"
-     - "분석을 위한 대시보드를 만들어" → "analytics-dashboard"
-     - "결제 처리 타임아웃 버그를 수정해" → "fix-payment-timeout"
+1. **Generate a concise short name** (2-4 words) for the branch:
+   - Analyze the feature description and extract the most meaningful keywords
+   - Create a 2-4 word short name that captures the essence of the feature
+   - Use action-noun format when possible (e.g., "add-user-auth", "fix-payment-bug")
+   - Preserve technical terms and acronyms (OAuth2, API, JWT, etc.)
+   - Keep it concise but descriptive enough to understand the feature at a glance
+   - Examples:
+     - "I want to add user authentication" → "user-auth"
+     - "Implement OAuth2 integration for the API" → "oauth2-api-integration"
+     - "Create a dashboard for analytics" → "analytics-dashboard"
+     - "Fix payment processing timeout bug" → "fix-payment-timeout"
 
-2. **새 브랜치를 생성하기 전에 기존 브랜치 확인**:
+2. **Check for existing branches before creating new one**:
 
-   a. 먼저, 최신 정보를 얻기 위해 모든 원격 브랜치를 페치(fetch)합니다:
+   a. First, fetch all remote branches to ensure we have the latest information:
 
       ```bash
       git fetch --all --prune
       ```
 
-   b. 지정된 short-name에 대해 모든 소스에서 가장 높은 기능 번호를 찾습니다:
-      - 원격 브랜치: `git ls-remote --heads origin | grep -E 'refs/heads/[0-9]+-<short-name>$'`
-      - 로컬 브랜치: `git branch | grep -E '^[* ]*[0-9]+-<short-name>$'`
-      - Specs 디렉토리: `specs/[0-9]+-<short-name>`와 일치하는 디렉토리 확인
+   b. Find the highest feature number across all sources for the short-name:
+      - Remote branches: `git ls-remote --heads origin | grep -E 'refs/heads/[0-9]+-<short-name>$'`
+      - Local branches: `git branch | grep -E '^[* ]*[0-9]+-<short-name>$'`
+      - Specs directories: Check for directories matching `specs/[0-9]+-<short-name>`
 
-   c. 다음 사용 가능한 번호를 결정합니다:
-      - 세 가지 소스 모두에서 모든 번호를 추출합니다.
-      - 가장 높은 번호 N을 찾습니다.
-      - 새 브랜치 번호로 N+1을 사용합니다.
+   c. Determine the next available number:
+      - Extract all numbers from all three sources
+      - Find the highest number N
+      - Use N+1 for the new branch number
 
-   d. 계산된 번호와 short-name을 사용하여 `.specify/scripts/bash/create-new-feature.sh --json "$ARGUMENTS"` 스크립트를 실행합니다:
-      - `--number N+1`과 `--short-name "your-short-name"`을 기능 설명과 함께 전달합니다.
-      - Bash 예시: `.specify/scripts/bash/create-new-feature.sh --json "$ARGUMENTS" --json --number 5 --short-name "user-auth" "Add user authentication"`
+   d. Run the script `.specify/scripts/bash/create-new-feature.sh --json "$ARGUMENTS"` with the calculated number and short-name:
+      - Pass `--number N+1` and `--short-name "your-short-name"` along with the feature description
+      - Bash example: `.specify/scripts/bash/create-new-feature.sh --json "$ARGUMENTS" --json --number 5 --short-name "user-auth" "Add user authentication"`
+      - PowerShell example: `.specify/scripts/bash/create-new-feature.sh --json "$ARGUMENTS" -Json -Number 5 -ShortName "user-auth" "Add user authentication"`
 
-   **중요**:
-   - 가장 높은 번호를 찾기 위해 세 가지 소스(원격 브랜치, 로컬 브랜치, specs 디렉토리)를 모두 확인해야 합니다.
-   - 정확한 short-name 패턴을 가진 브랜치/디렉토리만 매칭합니다.
-   - 해당 short-name으로 기존 브랜치/디렉토리가 없으면 1번으로 시작합니다.
-   - 기능당 이 스크립트를 단 한 번만 실행해야 합니다.
-   - 터미널 출력으로 제공되는 JSON을 항상 참조하여 필요한 실제 내용을 확인하십시오.
-   - JSON 출력에는 BRANCH_NAME 및 SPEC_FILE 경로가 포함됩니다.
+   **IMPORTANT**:
+   - Check all three sources (remote branches, local branches, specs directories) to find the highest number
+   - Only match branches/directories with the exact short-name pattern
+   - If no existing branches/directories found with this short-name, start with number 1
+   - You must only ever run this script once per feature
+   - The JSON is provided in the terminal as output - always refer to it to get the actual content you're looking for
+   - The JSON output will contain BRANCH_NAME and SPEC_FILE paths
+   - For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot")
 
-3. 필수 섹션을 이해하기 위해 `.specify/templates/spec-template.md`를 로드합니다.
+3. Load `.specify/templates/spec-template.md` to understand required sections.
 
-4. 다음 실행 흐름을 따르십시오:
+4. Follow this execution flow:
 
-    1. Input에서 사용자 설명을 파싱합니다.
-       비어 있는 경우: ERROR "기능 설명이 제공되지 않았습니다."
-    2. 설명에서 핵심 개념을 추출합니다.
-       식별: 행위자(actors), 동작(actions), 데이터(data), 제약 사항(constraints)
-    3. 명확하지 않은 부분에 대하여:
-       - 문맥과 업계 표준을 바탕으로 정보에 입각한 추측(informed guesses)을 합니다.
-       - 다음과 같은 경우에만 [내용 확인 필요: 구체적인 질문]으로 표시하십시오:
-         - 선택이 기능 범위나 사용자 경험에 중대한 영향을 미치는 경우
-         - 서로 다른 의미를 지닌 여러 합리적인 해석이 존재하는 경우
-         - 합리적인 기본값(default)이 없는 경우
-       - **제한: 총 [내용 확인 필요] 마커는 최대 3개까지만 사용하십시오.**
-       - 영향력에 따라 명확화 순위를 정하십시오: 범위 > 보안/개인정보 > 사용자 경험 > 기술적 세부사항
-    4. User Scenarios & Testing 섹션을 채웁니다.
-       사용자 흐름이 불분명한 경우: ERROR "사용자 시나리오를 결정할 수 없습니다."
-    5. Functional Requirements를 생성합니다.
-       각 요구사항은 테스트 가능해야 합니다.
-       명시되지 않은 세부사항에는 합리적인 기본값을 사용하십시오 (Assumptions 섹션에 가정 사항 기록).
-    6. Success Criteria를 정의합니다.
-       측정 가능하고 기술 중립적인 결과를 생성합니다.
-       정량적 지표(시간, 성능, 볼륨)와 정성적 측정(사용자 만족도, 작업 완료)을 모두 포함하십시오.
-       각 기준은 구현 세부사항 없이도 검증 가능해야 합니다.
-    7. Key Entities를 식별합니다 (데이터가 포함된 경우).
-    8. 반환: SUCCESS (명세서가 계획 수립 준비 완료됨)
+    1. Parse user description from Input
+       If empty: ERROR "No feature description provided"
+    2. Extract key concepts from description
+       Identify: actors, actions, data, constraints
+    3. For unclear aspects:
+       - Make informed guesses based on context and industry standards
+       - Only mark with [NEEDS CLARIFICATION: specific question] if:
+         - The choice significantly impacts feature scope or user experience
+         - Multiple reasonable interpretations exist with different implications
+         - No reasonable default exists
+       - **LIMIT: Maximum 3 [NEEDS CLARIFICATION] markers total**
+       - Prioritize clarifications by impact: scope > security/privacy > user experience > technical details
+    4. Fill User Scenarios & Testing section
+       If no clear user flow: ERROR "Cannot determine user scenarios"
+    5. Generate Functional Requirements
+       Each requirement must be testable
+       Use reasonable defaults for unspecified details (document assumptions in Assumptions section)
+    6. Define Success Criteria
+       Create measurable, technology-agnostic outcomes
+       Include both quantitative metrics (time, performance, volume) and qualitative measures (user satisfaction, task completion)
+       Each criterion must be verifiable without implementation details
+    7. Identify Key Entities (if data involved)
+    8. Return: SUCCESS (spec ready for planning)
 
-5. 템플릿 구조를 사용하여 SPEC_FILE에 명세서를 작성합니다. 섹션 순서와 헤더를 보존하면서 자리 표시자를 기능 설명(인수)에서 파생된 구체적인 세부사항으로 교체합니다.
+5. Write the specification to SPEC_FILE using the template structure, replacing placeholders with concrete details derived from the feature description (arguments) while preserving section order and headings.
 
-6. **명세서 품질 검증 (Specification Quality Validation)**: 초기 명세서 작성 후 품질 기준에 따라 검증합니다:
+6. **Specification Quality Validation**: After writing the initial spec, validate it against quality criteria:
 
-   a. **명세서 품질 체크리스트 생성**: 체크리스트 템플릿 구조를 사용하여 `FEATURE_DIR/checklists/requirements.md`에 다음 검증 항목을 포함한 체크리스트 파일을 생성합니다:
+   a. **Create Spec Quality Checklist**: Generate a checklist file at `FEATURE_DIR/checklists/requirements.md` using the checklist template structure with these validation items:
 
       ```markdown
-      # 명세서 품질 체크리스트: [기능 명칭]
+      # Specification Quality Checklist: [FEATURE NAME]
       
-      **Purpose**: 계획 수립 단계로 넘어가기 전에 명세서의 완결성과 품질을 검증함
-      **Created**: [날짜]
-      **Feature**: [spec.md 링크]
+      **Purpose**: Validate specification completeness and quality before proceeding to planning
+      **Created**: [DATE]
+      **Feature**: [Link to spec.md]
       
-      ## 콘텐츠 품질
+      ## Content Quality
       
-      - [ ] 구현 세부사항 없음 (언어, 프레임워크, API 등)
-      - [ ] 사용자 가치와 비즈니스 요구사항에 집중함
-      - [ ] 비기술적 이해관계자를 위해 작성됨
-      - [ ] 모든 필수 섹션이 완료됨
+      - [ ] No implementation details (languages, frameworks, APIs)
+      - [ ] Focused on user value and business needs
+      - [ ] Written for non-technical stakeholders
+      - [ ] All mandatory sections completed
       
-      ## 요구사항 완결성
+      ## Requirement Completeness
       
-      - [ ] 남은 [내용 확인 필요] 마커가 없음
-      - [ ] 요구사항이 테스트 가능하고 모호하지 않음
-      - [ ] 성공 기준(Success criteria)이 측정 가능함
-      - [ ] 성공 기준이 기술 중립적임 (구현 세부사항 없음)
-      - [ ] 모든 수용 시나리오(Acceptance scenarios)가 정의됨
-      - [ ] 예외 사례(Edge cases)가 식별됨
-      - [ ] 범위가 명확하게 제한됨
-      - [ ] 의존성 및 가정 사항이 식별됨
+      - [ ] No [NEEDS CLARIFICATION] markers remain
+      - [ ] Requirements are testable and unambiguous
+      - [ ] Success criteria are measurable
+      - [ ] Success criteria are technology-agnostic (no implementation details)
+      - [ ] All acceptance scenarios are defined
+      - [ ] Edge cases are identified
+      - [ ] Scope is clearly bounded
+      - [ ] Dependencies and assumptions identified
       
-      ## 기능 준비 상태
+      ## Feature Readiness
       
-      - [ ] 모든 기능적 요구사항에 명확한 수용 기준이 있음
-      - [ ] 사용자 시나리오가 주요 흐름을 다룸
-      - [ ] 기능이 성공 기준에 정의된 측정 가능한 결과를 충족함
-      - [ ] 명세서에 구현 세부사항이 유출되지 않음
+      - [ ] All functional requirements have clear acceptance criteria
+      - [ ] User scenarios cover primary flows
+      - [ ] Feature meets measurable outcomes defined in Success Criteria
+      - [ ] No implementation details leak into specification
       
       ## Notes
       
-      - 완료되지 않은 항목은 `/speckit.clarify` 또는 `/speckit.plan` 전에 명세서 업데이트가 필요함
+      - Items marked incomplete require spec updates before `/speckit.clarify` or `/speckit.plan`
       ```
 
-   b. **검증 실행**: 각 체크리스트 항목에 대해 명세서를 검토합니다:
-      - 각 항목의 통과/실패 여부를 결정합니다.
-      - 발견된 구체적인 문제점을 기록합니다 (관련 명세 섹션 인용).
+   b. **Run Validation Check**: Review the spec against each checklist item:
+      - For each item, determine if it passes or fails
+      - Document specific issues found (quote relevant spec sections)
 
-   c. **검증 결과 처리**:
+   c. **Handle Validation Results**:
 
-      - **모든 항목 통과 시**: 체크리스트를 완료로 표시하고 6단계로 진행합니다.
+      - **If all items pass**: Mark checklist complete and proceed to step 6
 
-      - **실패 항목이 있는 경우 ([내용 확인 필요] 제외)**:
-        1. 실패한 항목과 구체적인 문제 목록을 나열합니다.
-        2. 각 문제를 해결하기 위해 명세서를 업데이트합니다.
-        3. 모든 항목이 통과할 때까지 검증을 재실행합니다 (최대 3회 반복).
-        4. 3회 반복 후에도 실패하는 경우, 남은 문제를 체크리스트 노드에 기록하고 사용자에게 경고합니다.
+      - **If items fail (excluding [NEEDS CLARIFICATION])**:
+        1. List the failing items and specific issues
+        2. Update the spec to address each issue
+        3. Re-run validation until all items pass (max 3 iterations)
+        4. If still failing after 3 iterations, document remaining issues in checklist notes and warn user
 
-      - **[내용 확인 필요] 마커가 남아 있는 경우**:
-        1. 명세서에서 모든 [내용 확인 필요: ...] 마커를 추출합니다.
-        2. **제한 확인**: 마커가 3개 이상인 경우, 가장 중요한 3개만 유지하고 나머지는 합리적인 추측을 합니다.
-        3. 각 확인이 필요한 사항(최대 3개)에 대해 다음 형식으로 사용자에게 옵션을 제시합니다:
+      - **If [NEEDS CLARIFICATION] markers remain**:
+        1. Extract all [NEEDS CLARIFICATION: ...] markers from the spec
+        2. **LIMIT CHECK**: If more than 3 markers exist, keep only the 3 most critical (by scope/security/UX impact) and make informed guesses for the rest
+        3. For each clarification needed (max 3), present options to user in this format:
 
            ```markdown
-           ## 질문 [N]: [주제]
+           ## Question [N]: [Topic]
            
-           **문맥**: [관련 명세 섹션 인용]
+           **Context**: [Quote relevant spec section]
            
-           **확인이 필요한 사항**: [[내용 확인 필요] 마커의 구체적 질문]
+           **What we need to know**: [Specific question from NEEDS CLARIFICATION marker]
            
-           **제안 답변**:
+           **Suggested Answers**:
            
-           | 옵션 | 답변                | 영향                  |
-           | ---- | ------------------- | --------------------- |
-           | A    | [첫 번째 제안 답변] | [기능에 미치는 의미]  |
-           | B    | [두 번째 제안 답변] | [기능에 미치는 의미]  |
-           | C    | [세 번째 제안 답변] | [기능에 미치는 의미]  |
-           | 기타 | 직접 답변 입력      | [직접 입력 방법 설명] |
+           | Option | Answer | Implications |
+           |--------|--------|--------------|
+           | A      | [First suggested answer] | [What this means for the feature] |
+           | B      | [Second suggested answer] | [What this means for the feature] |
+           | C      | [Third suggested answer] | [What this means for the feature] |
+           | Custom | Provide your own answer | [Explain how to provide custom input] |
            
-           **선택**: _[사용자 응답 대기]_
+           **Your choice**: _[Wait for user response]_
            ```
 
-        4. **중요 - 표 형식**: 마크다운 표가 올바르게 형식화되었는지 확인하십시오.
-        5. 질문에 순차적으로 번호를 매깁니다 (Q1, Q2, Q3 - 총 최대 3개).
-        6. 응답을 기다리기 전에 모든 질문을 한꺼번에 제시합니다.
-        7. 사용자가 모든 질문에 대한 선택을 마칠 때까지 기다립니다 (예: "Q1: A, Q2: 기타 - [세부내용], Q3: B").
-        8. 각 [내용 확인 필요] 마커를 사용자가 선택하거나 제공한 답변으로 교체하여 명세서를 업데이트합니다.
-        9. 모든 명확화가 해결된 후 검증을 재실행합니다.
+        4. **CRITICAL - Table Formatting**: Ensure markdown tables are properly formatted:
+           - Use consistent spacing with pipes aligned
+           - Each cell should have spaces around content: `| Content |` not `|Content|`
+           - Header separator must have at least 3 dashes: `|--------|`
+           - Test that the table renders correctly in markdown preview
+        5. Number questions sequentially (Q1, Q2, Q3 - max 3 total)
+        6. Present all questions together before waiting for responses
+        7. Wait for user to respond with their choices for all questions (e.g., "Q1: A, Q2: Custom - [details], Q3: B")
+        8. Update the spec by replacing each [NEEDS CLARIFICATION] marker with the user's selected or provided answer
+        9. Re-run validation after all clarifications are resolved
 
-   d. **체크리스트 업데이트**: 각 검증 반복 후 체크리스트 파일을 현재 통과/실패 상태로 업데이트합니다.
+   d. **Update Checklist**: After each validation iteration, update the checklist file with current pass/fail status
 
-7. 브랜치 명칭, 명세서 파일 경로, 체크리스트 결과, 다음 단계 준비 상태(`/speckit.clarify` 또는 `/speckit.plan`)와 함께 완료 보고를 출력합니다.
+7. Report completion with branch name, spec file path, checklist results, and readiness for the next phase (`/speckit.clarify` or `/speckit.plan`).
 
-**참고:** 스크립트는 새 브랜치를 생성 및 체크아웃하고 작성 전에 명세서 파일을 초기화합니다.
+**NOTE:** The script creates and checks out the new branch and initializes the spec file before writing.
 
-## 일반 가이드라인
+## General Guidelines
 
-- 사용자가 **무엇(WHAT)**을 필요로 하는지, 그리고 **왜(WHY)**에 집중하십시오.
-- 구현 방식(**HOW**)은 피하십시오 (기술 스택, API, 코드 구조 없음).
-- 개발자가 아닌 비즈니스 이해관계자를 위해 작성하십시오.
-- 명세서 내에 체크리스트를 포함하지 마십시오. 이는 별도의 명령으로 처리됩니다.
+## Quick Guidelines
 
-### 섹션 요구사항
+- Focus on **WHAT** users need and **WHY**.
+- Avoid HOW to implement (no tech stack, APIs, code structure).
+- Written for business stakeholders, not developers.
+- DO NOT create any checklists that are embedded in the spec. That will be a separate command.
 
-- **필수 섹션**: 모든 기능에 대해 완료되어야 함
-- **선택 섹션**: 기능과 관련이 있는 경우에만 포함
-- 섹션이 해당되지 않는 경우 "N/A"로 남기지 말고 완전히 제거하십시오.
+### Section Requirements
 
-### AI 생성을 위한 팁
+- **Mandatory sections**: Must be completed for every feature
+- **Optional sections**: Include only when relevant to the feature
+- When a section doesn't apply, remove it entirely (don't leave as "N/A")
 
-1. **합리적인 추측**: 문맥, 업계 표준, 일반적인 패턴을 사용하여 공백을 채우십시오.
-2. **가정 사항 기록**: Assumptions 섹션에 합리적인 기본값들을 기록하십시오.
-3. **명확화 제한**: [내용 확인 필요] 마커는 최대 3개로 제한하십시오. 다음과 같은 중요한 결정에만 사용하십시오:
-   - 기능 범위나 사용자 경험에 중대한 영향을 미치는 경우
-   - 해석에 따라 의미가 크게 달라지는 경우
-   - 합리적인 기본값이 없는 경우
-4. **테스터처럼 생각하기**: 모호한 요구사항은 "테스트 가능하고 모호하지 않음" 체크 항목에서 실패해야 합니다.
+### For AI Generation
+
+When creating this spec from a user prompt:
+
+1. **Make informed guesses**: Use context, industry standards, and common patterns to fill gaps
+2. **Document assumptions**: Record reasonable defaults in the Assumptions section
+3. **Limit clarifications**: Maximum 3 [NEEDS CLARIFICATION] markers - use only for critical decisions that:
+   - Significantly impact feature scope or user experience
+   - Have multiple reasonable interpretations with different implications
+   - Lack any reasonable default
+4. **Prioritize clarifications**: scope > security/privacy > user experience > technical details
+5. **Think like a tester**: Every vague requirement should fail the "testable and unambiguous" checklist item
+6. **Common areas needing clarification** (only if no reasonable default exists):
+   - Feature scope and boundaries (include/exclude specific use cases)
+   - User types and permissions (if multiple conflicting interpretations possible)
+   - Security/compliance requirements (when legally/financially significant)
+
+**Examples of reasonable defaults** (don't ask about these):
+
+- Data retention: Industry-standard practices for the domain
+- Performance targets: Standard web/mobile app expectations unless specified
+- Error handling: User-friendly messages with appropriate fallbacks
+- Authentication method: Standard session-based or OAuth2 for web apps
+- Integration patterns: RESTful APIs unless specified otherwise
+
+### Success Criteria Guidelines
+
+Success criteria must be:
+
+1. **Measurable**: Include specific metrics (time, percentage, count, rate)
+2. **Technology-agnostic**: No mention of frameworks, languages, databases, or tools
+3. **User-focused**: Describe outcomes from user/business perspective, not system internals
+4. **Verifiable**: Can be tested/validated without knowing implementation details
+
+**Good examples**:
+
+- "Users can complete checkout in under 3 minutes"
+- "System supports 10,000 concurrent users"
+- "95% of searches return results in under 1 second"
+- "Task completion rate improves by 40%"
+
+**Bad examples** (implementation-focused):
+
+- "API response time is under 200ms" (too technical, use "Users see results instantly")
+- "Database can handle 1000 TPS" (implementation detail, use user-facing metric)
+- "React components render efficiently" (framework-specific)
+- "Redis cache hit rate above 80%" (technology-specific)
